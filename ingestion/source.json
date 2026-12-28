@@ -1,0 +1,387 @@
+{
+  "version": "bank-profile-1",
+  "bank_tabs": {
+    "לא מדורג": "Unrated",
+    "AAA": "Rated",
+    "AA+": "Rated",
+    "AA": "Rated",
+    "AA-": "Rated",
+    "A+": "Rated",
+    "A": "Rated",
+    "A-": "Rated",
+    "BBB": "Rated",
+    "סיכום": "auxiliary",
+    "צמוד VS שקל": "auxiliary"
+  },
+  "sheet_aliases": {
+    "Holdings": [
+      "אחזקות",
+      "החזקות",
+      "אחזקות בנק",
+      "אחזקות קרנות",
+      "אחזקות הקרנות"
+    ],
+    "Equities": [
+      "מניות",
+      "נתוני מניות"
+    ],
+    "Rated": [
+      "אגח מדורגות",
+      "אגח מדורג",
+      "אגח מדורגים",
+      "אגח קונצרני מדורג",
+      "אגח קונצרניות מדורגות"
+    ],
+    "Unrated": [
+      "אגח לא מדורגות",
+      "אגח לא מדורג",
+      "אגח לא מדורגים",
+      "אגח ללא דירוג",
+      "אגח קונצרני לא מדורג",
+      "אגח קונצרניות לא מדורגות"
+    ],
+    "Government": [
+      "אגח ממשלתי",
+      "אגח ממשלתיות",
+      "אגח ממשלתיים"
+    ]
+  },
+  "column_aliases": {
+    "bank": {
+      "A": [
+        "מספר קרן",
+        "מס קרן",
+        "קוד קרן",
+        "מזהה קרן"
+      ],
+      "B": [
+        "שם קרן",
+        "שם הקרן"
+      ],
+      "C": [
+        "שם נייר",
+        "שם נייר ערך",
+        "שם ניע",
+        "שם הנייר",
+        "תיאור נייר"
+      ],
+      "D": [
+        "קוד נכס",
+        "מספר נכס",
+        "מזהה נכס"
+      ],
+      "E": [
+        "מספר נייר",
+        "מספר נייר ערך",
+        "מס נייר",
+        "מס ניע",
+        "מספר ניע"
+      ],
+      "G": [
+        "כמות"
+      ],
+      "H": [
+        "שווי בשח",
+        "שווי שוק בשח",
+        "שווי כספי בשח"
+      ],
+      "I": [
+        "מחיר",
+        "שער",
+        "שער נייר"
+      ],
+      "J": [
+        "שווי במטח",
+        "שווי מטח"
+      ],
+      "K": [
+        "משקל בקרן",
+        "משקל בקרן (%)",
+        "% מהקרן",
+        "אחוז מהקרן"
+      ],
+      "N": [
+        "זירת מסחר",
+        "בורסה"
+      ],
+      "O": [
+        "שוק מסחר",
+        "שוק"
+      ],
+      "P": [
+        "מטבע"
+      ],
+      "Q": [
+        "שער מטבע",
+        "שער מטח"
+      ],
+      "T": [
+        "סימול",
+        "טיקר",
+        "Ticker"
+      ],
+      "Y": [
+        "תאריך דוח",
+        "תאריך הדוח",
+        "תאריך אחזקות",
+        "תאריך דיווח"
+      ]
+    },
+    "Equities": {
+      "B": [
+        "מספר נייר",
+        "מספר נייר ערך",
+        "מס נייר",
+        "מס ניע",
+        "מספר ניע"
+      ],
+      "I": [
+        "שינוי יומי",
+        "שינוי יומי (%)",
+        "שינוי יומי באחוזים"
+      ],
+      "J": [
+        "שער אחרון",
+        "מחיר אחרון"
+      ],
+      "K": [
+        "מחזור כספי יומי",
+        "מחזור יומי בשח",
+        "מחזור כספי"
+      ],
+      "N": [
+        "שווי שוק"
+      ],
+      "O": [
+        "P/E",
+        "מכפיל רווח"
+      ],
+      "P": [
+        "מכפיל רבעוני",
+        "מכפיל מבוסס רבעון"
+      ],
+      "Q": [
+        "P/B",
+        "מכפיל הון"
+      ],
+      "R": [
+        "ענף",
+        "סקטור"
+      ]
+    },
+    "bonds": {
+      "B": [
+        "מספר נייר",
+        "מספר נייר ערך",
+        "מס נייר",
+        "מס ניע",
+        "מספר ניע"
+      ],
+      "C": [
+        "שינוי יומי",
+        "שינוי יומי (%)",
+        "שינוי יומי באחוזים"
+      ],
+      "G": [
+        "סוג הצמדה",
+        "הצמדה"
+      ],
+      "H": [
+        "סוג ריבית"
+      ],
+      "I": [
+        "תשואה ברוטו להחזקה",
+        "תשואה ברוטו לאחזקה",
+        "תשואה ברוטו לפדיון"
+      ],
+      "J": [
+        "מרווח ממשלתי",
+        "מרווח מעל ממשלתי"
+      ],
+      "K": [
+        "מחמ ברוטו"
+      ],
+      "L": [
+        "מחזור כספי יומי",
+        "מחזור יומי בשח",
+        "מחזור כספי"
+      ],
+      "M": [
+        "דירוג משולב",
+        "דירוג מאוחד"
+      ]
+    }
+  },
+  "sheets": {
+    "Holdings": "bank",
+    "Equities": "Equities",
+    "Rated": "rated",
+    "Unrated": "unrated",
+    "Government": "Government"
+  },
+  "funds": [
+    "F01",
+    "F02"
+  ],
+  "header": 1,
+  "headers": {
+    "bank": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J",
+      "K",
+      "L",
+      "M",
+      "N",
+      "O",
+      "P",
+      "Q",
+      "R",
+      "S",
+      "T",
+      "U",
+      "V",
+      "W",
+      "X",
+      "Y",
+      "Z",
+      "AA",
+      "AB"
+    ],
+    "Equities": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J",
+      "K",
+      "L",
+      "M",
+      "N",
+      "O",
+      "P",
+      "Q",
+      "R"
+    ],
+    "bonds": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J",
+      "K",
+      "L",
+      "M"
+    ]
+  },
+  "fund_ids": null,
+  "optional_slots": [
+    "Equities",
+    "Rated",
+    "Unrated",
+    "Government"
+  ],
+  "multiple_slots": [
+    "Rated"
+  ],
+  "manual_unrated": [
+    "Holdings",
+    "Equities"
+  ],
+  "fields": {
+    "bank": {
+      "A": "Fund ID",
+      "B": "Fund Name",
+      "C": "Security Name",
+      "D": "Asset ID",
+      "E": "Security ID",
+      "G": "Quantity",
+      "H": "Market Value in ILS",
+      "I": "Price",
+      "J": "Foreign Value",
+      "K": "Weight in Total Fund",
+      "N": "Venue",
+      "O": "Trading Market",
+      "P": "Currency",
+      "Q": "FX Rate",
+      "T": "Ticker",
+      "Y": "Holdings Date"
+    },
+    "Equities": {
+      "B": "Security ID",
+      "I": "Daily Price Change",
+      "J": "Last Price",
+      "K": "Daily Monetary Turnover",
+      "N": "Market Cap",
+      "O": "P/E",
+      "P": "Quarterly Multiple",
+      "Q": "P/B",
+      "R": "Sector"
+    },
+    "bonds": {
+      "B": "Security ID",
+      "C": "Daily Price Change",
+      "G": "Linkage Type",
+      "H": "Interest Type",
+      "I": "Gross Holding Yield",
+      "J": "Government Spread",
+      "K": "Gross Duration",
+      "L": "Daily Monetary Turnover",
+      "M": "Unified Rating"
+    }
+  },
+  "flexible_headers": {
+    "bank": [
+      "C",
+      "H",
+      "J",
+      "K",
+      "N",
+      "T",
+      "Y"
+    ],
+    "Equities": [
+      "K",
+      "P"
+    ],
+    "bonds": [
+      "H",
+      "I",
+      "L",
+      "M"
+    ]
+  },
+  "summaries": {
+    "חשיפה למניות ביום המסחר האחרון": "Equity Exposure",
+    "חשיפה למטח ביום המסחר האחרון": "FX Exposure",
+    "חשיפה חיובית לאגח ביום המסחר האחרון": "Positive Bond Exposure",
+    "חשיפה שלילית לאגח ביום המסחר האחרון": "Negative Bond Exposure",
+    "מחמ תיק האגח": "Bond Duration",
+    "שווי נקי של נכסי הקרן": "NAV"
+  },
+  "units": {
+    "Weight in Total Fund": "percentage_points",
+    "Government Spread": "percentage_points",
+    "Daily Price Change": "percentage_points",
+    "Gross Holding Yield": "percentage_points",
+    "Market Value in ILS": "ILS",
+    "Daily Monetary Turnover": "ILS_for_verified_IL"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "version": "synthetic-2",
+  "turnover": {
+    "markets": {"001":"IL","002":"IL","003":"IL","004":"IL","005":"FOREIGN"},
+    "units": [
+      {"market":"IL","source":"Equities","from":"2026-12-16","until":"2027-12-31","unit":"monetary_value","currency":"ILS","verified":true},
+      {"market":"IL","source":"Bonds","from":"2026-12-16","until":"2027-12-31","unit":"monetary_value","currency":"ILS","verified":true},
+      {"market":"IL","source":"Government","from":"2026-12-16","until":"2027-12-31","unit":"monetary_value","currency":"ILS","verified":true}
+    ]
+  },
+  "calendar": [
+    "2026-12-16",
+    "2026-12-17"
+  ],
+  "week_start": 0,
+  "count": 5,
+  "thresholds": {
+    "equity": "3",
+    "bond": "1",
+    "yield": "20",
+    "spread": "15",
+    "weight": "0.5",
+    "turnover": "2"
+  },
+  "policies": [
+    {
+      "fund": "F01",
+      "from": "2026-12-16",
+      "until": "2027-12-31",
+      "limits": {
+        "equity": [
+          "10",
+          "20"
+        ],
+        "fx": [
+          "-5",
+          "5"
+        ],
+        "bond": [
+          "40",
+          "100"
+        ]
+      }
+    },
+    {
+      "fund": "F02",
+      "from": "2026-12-16",
+      "until": "2027-12-31",
+      "limits": {
+        "equity": [
+          "0",
+          "12"
+        ],
+        "fx": [
+          "-5",
+          "5"
+        ],
+        "bond": [
+          "40",
+          "100"
+        ]
+      }
+    }
+  ]
+}

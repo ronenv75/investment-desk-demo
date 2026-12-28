@@ -1,0 +1,14 @@
+[server]
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false
+
+# Uncaught exceptions can carry business values. The browser gets a generic
+# message, no stack trace and no "ask a search engine or chatbot" buttons.
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[logger]
+level = "warning"

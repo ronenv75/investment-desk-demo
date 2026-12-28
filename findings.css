@@ -1,0 +1,95 @@
+.fx,.fx-line{direction:rtl;text-align:right;color:var(--fg)}
+.fx-line{display:flex;flex-wrap:wrap;gap:8px 28px;padding:12px 16px;border-block:1px solid var(--line);font-size:17px}
+.fx-line b{font-size:20px;font-variant-numeric:tabular-nums}
+.fx .finding{margin:0 0 14px;padding:14px 18px;border:1px solid var(--line);background:var(--panel);border-radius:10px;overflow-wrap:anywhere}
+.fx .row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.fx .text{flex:1 1 420px;min-width:0}
+.fx h3{margin:0 0 6px;padding:0;font:bold 19px Arial;color:var(--fg)}
+.fx .num{color:var(--dim);margin-left:6px}
+.fx h5{margin:14px 0 4px;padding:0;font:bold 14px Arial;color:var(--dim)}
+.fx ul{margin:0 0 6px;padding:0;list-style:none}
+.fx li{margin:2px 0;padding:0}
+.fx .what li{font-size:17px;font-weight:bold}
+.fx p{margin:3px 0}
+.fx .hold{font-size:16px}
+.fx .else,.fx .since,.fx .muted{color:var(--dim);font-size:14px}
+.fx .link{border-right:3px solid var(--line);padding-right:10px;font-size:15px}
+.fx .mk{display:inline-block;min-width:18px;font-weight:bold}
+.fx .mk.bad{color:var(--neg)}.fx .mk.good{color:var(--pos)}
+.fx .tag{font:bold 12px Arial;border:1px solid var(--neg);color:var(--neg);border-radius:4px;padding:1px 7px;margin-right:6px;vertical-align:middle;white-space:nowrap}
+.fx summary{cursor:pointer;color:var(--accent);padding:5px 0;font-size:14px}
+.fx .block{border-top:1px solid var(--line);padding:6px 4px}
+.fx .block>summary{font-size:16px;font-weight:bold}
+.fx .scroll{overflow-x:auto;max-width:100%}
+.fx table{width:100%;border-collapse:collapse;direction:rtl;font-size:14px;font-variant-numeric:tabular-nums;margin:0 0 8px}
+.fx th,.fx td{border:0;border-top:1px solid var(--line);padding:5px 8px;text-align:right;vertical-align:top;color:var(--fg)}
+.fx th{color:var(--dim);font-size:13px}
+.fx bdi{white-space:nowrap}
+.fx .spark{margin:0;flex:0 0 260px;max-width:100%;color:var(--dim);font-size:13px}
+.fx .spark svg{width:100%;height:auto;overflow:visible}
+.fx .spark polyline{fill:none!important;stroke:var(--accent);stroke-width:2.5}
+.fx .spark circle{fill:var(--accent)!important}
+.fx .spark .ends{display:flex;justify-content:space-between;gap:8px}
+/* A · dark, dense, terminal */
+:root:has(.fx-a):not(:has(.palette-light)){--bg:#07090b;--head:#0d1114;--panel:#0d1114;--line:#27313a;--fg:#e6e6e6;--dim:#93a0ab;--accent:#f0a020;--pos:#3fd17a;--neg:#ff6b6b}
+:root:has(.fx-a) .fx,:root:has(.fx-a) .fx-line{font-family:Consolas,Arial,sans-serif}
+:root:has(.fx-a) .fx .finding{margin:0;padding:6px 10px;border-radius:0;border-width:0 0 1px}
+:root:has(.fx-a) .fx h3{font-size:15px;color:var(--accent);display:inline-block;margin:0 0 2px}
+:root:has(.fx-a) .fx .what li{font-size:14px}
+:root:has(.fx-a) .fx .hold,:root:has(.fx-a) .fx .link{font-size:13px}
+:root:has(.fx-a) .fx .else,:root:has(.fx-a) .fx .since{font-size:12px}
+:root:has(.fx-a) .fx p{margin:0}
+:root:has(.fx-a) .fx summary{padding:0;font-size:12px}
+:root:has(.fx-a) .fx-line{font-size:14px;padding:6px 10px}
+:root:has(.fx-a) .fx-line b{font-size:15px}
+/* B · clean, large sentences, little colour */
+:root:has(.fx-b){--bg:#ffffff;--head:#f6f7f8;--panel:#ffffff;--line:#e1e4e8;--fg:#15191d;--dim:#5b6670;--accent:#24527a;--pos:#1d6b4a;--neg:#a3293d}
+:root:has(.fx-b) .fx{max-width:900px;margin:0 auto}
+:root:has(.fx-b) .fx .finding{border-width:0 0 1px;border-radius:0;padding:26px 4px}
+:root:has(.fx-b) .fx h3{font-size:15px;color:var(--dim)}
+:root:has(.fx-b) .fx .what li{font-size:24px;font-weight:normal;line-height:1.4}
+:root:has(.fx-b) .fx .hold{font-size:20px;line-height:1.5}
+:root:has(.fx-b) .fx .else,:root:has(.fx-b) .fx .since,:root:has(.fx-b) .fx .link{font-size:15px}
+:root:has(.fx-b) .fx .tag{border:0;padding:0;color:var(--dim)}
+:root:has(.fx-b) .fx-line{max-width:900px;margin:0 auto;border-top:0}
+/* C · visual: a small graph beside each finding */
+:root:has(.fx-c){--bg:#eef2f6;--head:#dde5ee;--panel:#ffffff;--line:#d5dde6;--fg:#142232;--dim:#51657a;--accent:#1c6aa8;--pos:#0a7357;--neg:#b02a48}
+:root:has(.fx-c) .fx .finding{border-right:5px solid var(--accent)}
+/* fund card */
+.fx.card-head table{font-size:15px}
+.fx .tall{max-height:420px;overflow:auto}
+.fx .bars{max-width:640px;margin-top:10px}
+.fx .bar{display:flex;gap:10px;align-items:center;margin:4px 0;font-size:13px}
+.fx .bar .name{flex:0 0 190px}
+.fx .bar .track{flex:1;height:14px;background:var(--line)}
+.fx .bar .track i{display:block;height:100%;background:var(--accent)}
+.fx .bar .track i.neg{background:var(--neg)}
+.fx .bar .value{flex:0 0 70px;text-align:left}
+/* one card with small windows */
+[data-testid="stPopoverBody"]{min-width:min(820px,92vw)!important;max-height:75vh;overflow:auto;direction:rtl}
+.st-key-morning_card{gap:6px}
+.st-key-morning_card .fx .finding{margin:0}
+.st-key-morning_card [data-testid="stMarkdownContainer"]{margin-bottom:0}
+.st-key-morning_card .fx .muted{margin:0}
+[data-testid="stPopoverBody"]{background:var(--panel)!important;color:var(--fg);border:1px solid var(--line)}
+[data-testid="stSelectboxVirtualDropdown"]{background:var(--panel)!important;border:1px solid var(--line)}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]{color:var(--fg)!important}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover{background:var(--line)!important}
+.alloc-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.alloc{flex:1 1 120px;display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);color:var(--fg);direction:rtl}
+.alloc.currency{border-color:var(--accent)}
+.alloc span{color:var(--dim);font-size:13px}
+.alloc b{font-size:22px}
+.alloc b small{display:block;font-size:12px;font-weight:400;color:var(--neg)}
+.alloc em{font-style:normal;font-size:12px;color:var(--dim)}
+.alloc.exposure{border-color:var(--accent);flex:1 1 200px}
+.alloc.exposure.breach{border:2px solid var(--neg)}
+.alloc.exposure.breach b{color:var(--neg)}
+.fx.sheet h3{font-size:24px}.fx.sheet .bar .name{flex:0 0 240px}
+.fx .finding.small{margin:8px 0 0;padding:10px 12px}
+.fx .finding.small h3{font-size:16px;margin:0 0 2px}
+.fx .finding.small p{margin:0;font-size:18px}
+.fx .finding.small span:not(.tag):not(.mk){display:block;color:var(--dim);font-size:13px}
+.fx h5.group{font-size:16px;margin:8px 0 0}
+.fx h5.group.bad{color:var(--neg)}
+.fx h5.group.good{color:var(--pos)}

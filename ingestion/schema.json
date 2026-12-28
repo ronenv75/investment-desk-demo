@@ -1,0 +1,63 @@
+{
+  "version": "synthetic-v1",
+  "effective": "2026-12-16",
+  "funds": [
+    "F01",
+    "F02"
+  ],
+  "columns": {
+    "Holdings": [
+      "Date",
+      "Fund ID",
+      "Security ID",
+      "Currency",
+      "Quantity",
+      "Market Value in ILS",
+      "Weight in Total Fund",
+      "Fund Name",
+      "Security Name",
+      "FX Rate"
+    ],
+    "Equities": [
+      "Date",
+      "Security ID",
+      "Security Name",
+      "Daily Monetary Turnover",
+      "Daily Price Change",
+      "Last Price",
+      "P/B",
+      "P/E",
+      "Sector"
+    ],
+    "Bonds": [
+      "Date",
+      "Security ID",
+      "Security Name",
+      "Daily Monetary Turnover",
+      "Daily Price Change",
+      "Government Spread",
+      "Gross Duration",
+      "Gross Holding Yield",
+      "Interest Type",
+      "Linkage Type",
+      "Unified Rating"
+    ],
+    "Government": [
+      "Date",
+      "Security ID",
+      "Security Name",
+      "Linkage Type",
+      "Gross Duration",
+      "Gross Holding Yield",
+      "Daily Price Change",
+      "Daily Monetary Turnover"
+    ],
+    "Bank": [
+      "Date",
+      "Fund ID",
+      "Equity Exposure",
+      "FX Exposure",
+      "Positive Bond Exposure"
+    ]
+  }
+}
