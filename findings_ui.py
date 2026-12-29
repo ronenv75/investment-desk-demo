@@ -1122,6 +1122,135 @@ def summary_line(ctx):
     )
 
 
+# --------------------------------------------------------- search of one security
+
+
+def lookup_options(ctx):
+    """{security: name} of everything held today, yesterday or five sessions ago."""
+    names = {}
+    for n in (0, 1, fx.SESSIONS):
+        for part in _parts(ctx, ctx["funds"], n).values():
+            for sid, held in (part or {}).get("held", {}).items():
+                names.setdefault(sid, " ".join(held["name"].split()))
+    return dict(sorted(names.items(), key=lambda x: (x[1], x[0])))
+
+
+def amount(q):
+    """A quantity with thousands separators, fractions kept."""
+    return "חסר" if q is None else format(q.normalize() if q else D(0), ",f")
+
+
+def price_move(ctx, sid):
+    """Bank price since the previous report, in percent. None when it cannot be read."""
+    now, before = _parts(ctx, ctx["funds"], 0), _parts(ctx, ctx["funds"], 1)
+    holders = [f for f in ctx["funds"] if now[f] and sid in now[f]["held"]]
+    for f in sorted(holders, key=lambda f: ctx["dates"][f], reverse=True):
+        a = now[f]["held"][sid]["price"]
+        b = before[f]["held"].get(sid, {}).get("price") if before[f] else None
+        if a and b:
+            return (a / b - 1) * 100
+    return None
+
+
+def lookup_card(ctx, sid, name):
+    """One security in all the funds: how much, in which fund, and what moved."""
+    parts = {n: _parts(ctx, ctx["funds"], n) for n in (0, 1, fx.SESSIONS)}
+
+    def quantity(f, n):
+        part = parts[n][f]
+        if part is None:
+            return None
+        return part["held"][sid]["qty"] if sid in part["held"] else D(0)
+
+    def sides(values):
+        """Long and short quantities apart, never netted."""
+        long = sum((v for v in values if v > 0), D(0))
+        short = sum((v for v in values if v < 0), D(0))
+        text = ltr(amount(long))
+        return text + (f"<br>שורט {ltr(amount(short))}" if short else "")
+
+    def together(n):
+        now = [quantity(f, 0) for f in ctx["funds"]]
+        old = [quantity(f, n) for f in ctx["funds"]]
+        pairs = [(a, b) for a, b in zip(now, old) if a is None or a or b]
+        if any(a is None for a, _ in pairs):
+            return fx.QUANTITY[None]
+        return fx.QUANTITY[fx.direction(pairs)]
+
+    rows, unknown = [], []
+    for f in ctx["funds"]:
+        now, one, five = (quantity(f, n) for n in (0, 1, fx.SESSIONS))
+        if now is None:
+            unknown.append(label(ctx, f))
+        if not (now or one or five):
+            continue
+        x = fx.total({f: parts[0][f]}, [f], [sid])
+        rows.append(
+            [
+                e(label(ctx, f)),
+                ltr(amount(now)),
+                '<span class="muted">חסר</span>' if now is None else exposure_cells(x),
+                signed(difference(now, one)),
+                signed(difference(now, five)),
+            ]
+        )
+    total = fx.total(parts[0], ctx["funds"], [sid])
+    held = [q for f in ctx["funds"] if (q := quantity(f, 0)) is not None]
+    rows.append(
+        [
+            "<b>כל הקרנות</b>",
+            sides(held),
+            exposure_cells(total),
+            together(1),
+            together(fx.SESSIONS),
+        ]
+    )
+    count = len(total["holders"])
+    where = {0: "לא מוחזק היום", 1: "בקרן אחת"}.get(count, f"ב־{count} קרנות")
+    facts = [f"מוחזק {where}"]
+    move = price_move(ctx, sid)
+    if move is not None:
+        arrow = "▲ " if move > 0 else "▼ " if move < 0 else ""
+        sign = "+" if move > 0 else ""
+        facts.append(
+            f"שער לפי הבנק מאתמול (לא מתואם לחלוקה): {arrow}{ltr(sign + fx.pct(move))}"
+        )
+    else:
+        facts.append("שינוי שער מאתמול: חסר")
+    spread = fx.spread_path(ctx["hist"]["spreads"], sid, fx.window(ctx["day"]))
+    if (last := spread["values"][-1]) is not None:
+        facts.append(
+            f"מרווח {ltr(fx.bp(last, False))} נ״ב · מאתמול {signed(spread['d1'])}"
+            f" · 5 ימים {signed(spread['d5'])}"
+        )
+    note = ""
+    if unknown:
+        note = f'<p class="muted">חסר דוח: {e(", ".join(unknown))}</p>'
+    heads = ["קרן", "כמות", "שווי ₪ · אחוז", "כמות מאתמול", "כמות 5 ימים"]
+    return (
+        f"<h5>{e(name)} · {ltr(e(sid))}</h5><p>{' · '.join(facts)}</p>"
+        + grid(heads, rows)
+        + note
+    )
+
+
+def lookup_block(ctx):
+    """Find any security, whether or not it is among the findings."""
+    names = lookup_options(ctx)
+    if S.get("find_security") not in names:
+        S.pop("find_security", None)
+    sid = st.selectbox(
+        "חיפוש נייר בכל הקרנות · שם או מספר",
+        list(names),
+        index=None,
+        key="find_security",
+        format_func=lambda s: f"{names[s]} · {s}",
+        placeholder="הקלד שם או מספר נייר",
+    )
+    if sid:
+        html(f'<div class="fx">{lookup_card(ctx, sid, names[sid])}</div>')
+
+
 # ---------------------------------------------------------------------- screen
 
 
@@ -1201,7 +1330,14 @@ def compared(ctx, path):
 
 
 # Everything the screen remembers about the reports that are about to be cleared.
-FORGET = ("file_id", "file_fund", "find_date", "card_fund", "card_search")
+FORGET = (
+    "file_id",
+    "file_fund",
+    "find_date",
+    "card_fund",
+    "card_search",
+    "find_security",
+)
 
 
 def clear_all(path):
@@ -1277,6 +1413,7 @@ def card_screen(path, records, today):
         with st.popover(f"⚠ הערות על הנתונים ({len(notes_)})"):
             for line in notes_:
                 st.warning(line)
+    lookup_block(ctx)
     items = found(ctx)
     skipped = not_checked(ctx)
     if all(any((f, c) in limits for c, _ in fund_limits.KINDS) for f in ctx["funds"]):
