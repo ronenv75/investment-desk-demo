@@ -93,3 +93,8 @@
 .fx h5.group{font-size:16px;margin:8px 0 0}
 .fx h5.group.bad{color:var(--neg)}
 .fx h5.group.good{color:var(--pos)}
+/* three framed sections */
+.st-key-morning_card{gap:16px}
+.st-key-morning_card [class*="st-key-frame_"]{border:1px solid var(--dim);border-radius:10px}
+.st-key-morning_card [class*="st-key-frame_"] .fx-line{background:var(--head);border:0;border-bottom:1px solid var(--line);border-radius:6px;max-width:none}
+.st-key-morning_card .fx .finding.small{border:0;background:transparent;padding:0}

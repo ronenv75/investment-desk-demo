@@ -530,9 +530,10 @@ def findings_columns(ctx, items, version):
 
 def entry_(ctx, g, version):
     entry, more = card(ctx, g, version)
-    html(f'<div class="fx">{entry}</div>')
-    with st.popover("פירוט", width="stretch"):
-        html(f'<div class="fx">{more}</div>')
+    with st.container(border=True):  # the finding and its button are one box
+        html(f'<div class="fx">{entry}</div>')
+        with st.popover("פירוט", width="stretch"):
+            html(f'<div class="fx">{more}</div>')
 
 
 def mix_block(ctx):
@@ -1299,7 +1300,7 @@ def window_(title, body):
 def render(path, records, today=None):
     css = Path(__file__).with_name("findings.css").read_text(encoding="utf-8")
     html(f"<style>{css.replace(chr(10), ' ')}</style>")
-    with st.container(border=True, key="morning_card"):
+    with st.container(key="morning_card"):
         card_screen(path, records, today or date.today())
 
 
@@ -1366,8 +1367,27 @@ def clear_box(path):
             st.warning(message)
 
 
+def frame(name):
+    """One of the three framed sections of the page."""
+    return st.container(border=True, key=f"frame_{name}")
+
+
+def bar(text):
+    return f'<div class="fx-line"><span><b>{text}</b></span></div>'
+
+
 def card_screen(path, records, today):
-    """Everything on one card; details open in small windows."""
+    """Three framed sections: the funds, the findings, search and tools."""
+    with frame("funds"):
+        head = st.empty()  # filled once the chosen report is read
+        ctx = funds_section(path, records, today, head)
+    with frame("findings"):
+        skipped = findings_section(ctx)
+    with frame("tools"):
+        tools_section(ctx, path, skipped)
+
+
+def funds_section(path, records, today, head):
     i = controls(path, records)
     newest = screens.default_report(records)
     if i != newest:
@@ -1393,15 +1413,15 @@ def card_screen(path, records, today):
         st.error(breach_line(ctx, row))
     checked, state = limits_state(ctx, limits)
     (st.caption if checked else st.info)(state)
-    html(nav_line(ctx))
+    with head:
+        html(nav_line(ctx))
     html(exposure_block(ctx, limits))
     html(f'<div class="fx">{funds_table(ctx, limits)}</div>')
+    source = "" if ctx["market"]["state"] == "ok" else "לפי קובץ הבנק בלבד · "
     st.caption(
-        "חשיפה לפי דיווח הבנק בקובץ. המגבלות הן שלך; זו בדיקה פנימית ולא אישור ציות."
+        source
+        + "חשיפה לפי דיווח הבנק בקובץ. המגבלות הן שלך; זו בדיקה פנימית ולא אישור ציות."
     )
-    market = ctx["market"]
-    if market["state"] != "ok":
-        st.caption("לפי קובץ הבנק בלבד")
     notes_ = []
     if line := first_page.stale_market(ctx):
         notes_.append(line + " · אירועי שוק ומרווחים של יום הדוח לא מוצגים")
@@ -1413,8 +1433,14 @@ def card_screen(path, records, today):
         with st.popover(f"⚠ הערות על הנתונים ({len(notes_)})"):
             for line in notes_:
                 st.warning(line)
-    lookup_block(ctx)
+    return ctx
+
+
+def findings_section(ctx):
+    """Returns what could not be checked, for its window among the tools."""
+    version, limits = S.find_version, fund_limits.load(ctx["path"])
     items = found(ctx)
+    html(bar(f"ממצאים ({len(items)})"))
     skipped = not_checked(ctx)
     if all(any((f, c) in limits for c, _ in fund_limits.KINDS) for f in ctx["funds"]):
         skipped = [x for x in skipped if x != "מגבלות מדיניות"]
@@ -1437,6 +1463,7 @@ def card_screen(path, records, today):
             format_func=KINDS.get,
             key="find_kind",
             horizontal=True,
+            label_visibility="collapsed",
         )
         items = [g for g in items if of_kind(g, kind)]
         if not items:
@@ -1448,6 +1475,12 @@ def card_screen(path, records, today):
             '<div class="fx"><p class="muted">שינויי מחיר לפי שער הבנק, '
             "לא מתואמים לפיצול או חלוקה.</p></div>"
         )
+    return skipped
+
+
+def tools_section(ctx, path, skipped):
+    html(bar("חיפוש וכלים"))
+    lookup_block(ctx)
     windows = [("מנפיקים", None)]  # the mix is on the cards and the funds table
     if other := other_exceptions(ctx):
         windows.append((f"חריגים ({len(others(ctx))})", other))
