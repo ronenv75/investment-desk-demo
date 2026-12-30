@@ -232,11 +232,12 @@ def mark(tone, arrow):
     return f'<span class="mk {tone}">{arrow}</span>'
 
 
-def grid(heads, rows):
+def grid(heads, rows, cls=""):
+    """A table. `cls` adds a look, such as ruled columns."""
     head = "".join(f"<th>{h}</th>" for h in heads)
     body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
     return (
-        f'<div class="scroll"><table><thead><tr>{head}</tr></thead>'
+        f'<div class="scroll {cls}"><table><thead><tr>{head}</tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
 
@@ -466,8 +467,9 @@ def card(ctx, g, version):
     where = "קרן אחת" if count == 1 else f"{count} קרנות"
     entry = (
         f'<article class="finding small"><h3>{e(g["name"])} {chip}</h3>'
-        f"<p><b>{mark(tone, arrow)} {figure(head)}</b></p>{series}"
-        f"<span>{ltr(fx.money(held))} ₪ · {where if count else 'לא מוחזק עוד'}</span>"
+        f"<p><b>{mark(tone, arrow)} {figure(head)}</b>{series}</p>"
+        f"<span>{ltr(fx.money(held))} ₪</span>"
+        f"<span>{where if count else 'לא מוחזק עוד'}</span>"
         "</article>"
     )
     more = (
@@ -503,37 +505,31 @@ def figure(event):
     }[kind]
 
 
-# The morning's findings in three columns, by the tone of the event that leads.
-COLUMNS = (
-    ("bad", "▼ ירדו"),
-    ("good", "▲ עלו"),
-    ("plain", "⇄ שינוי כמות"),
-)
-SHOWN = 5  # in each column; the rest open on request
+# The morning's findings in one table, by the tone of the event that leads.
+TONES = (("bad", "ירדו"), ("good", "עלו"), ("plain", "שינוי כמות"))
+SHOWN = 5  # of each tone; the rest open on request
 
 
-def findings_columns(ctx, items, version):
-    for column, (tone, title) in zip(st.columns(len(COLUMNS)), COLUMNS):
+def finding_row(ctx, g, version):
+    """One row of the table; a click opens everything about the finding under it."""
+    entry, more = card(ctx, g, version)
+    return f'<details class="frow"><summary>{entry}</summary>{more}</details>'
+
+
+def findings_table(ctx, items, version):
+    head = "".join(f"<span>{x}</span>" for x in ("מנפיק", "מה קרה", "שווי ₪", "קרנות"))
+    out = [f'<div class="fx ftable"><div class="fhead">{head}</div>']
+    for tone, title in TONES:
         group = [g for g in items if fx.happened(g)[0][0] == tone]
         group.sort(key=largest_first)
-        with column:
-            html(
-                f'<div class="fx"><h5 class="group {tone}">{title} ({len(group)})</h5></div>'
+        out += [finding_row(ctx, g, version) for g in group[:SHOWN]]
+        if rest := group[SHOWN:]:
+            rows = "".join(finding_row(ctx, g, version) for g in rest)
+            out.append(
+                f'<details class="rest"><summary>{title}: הצג עוד {len(rest)}'
+                f"</summary>{rows}</details>"
             )
-            for g in group[:SHOWN]:
-                entry_(ctx, g, version)
-            if rest := group[SHOWN:]:
-                with st.expander(f"הצג עוד {len(rest)}"):
-                    for g in rest:
-                        entry_(ctx, g, version)
-
-
-def entry_(ctx, g, version):
-    entry, more = card(ctx, g, version)
-    with st.container(border=True):  # the finding and its button are one box
-        html(f'<div class="fx">{entry}</div>')
-        with st.popover("פירוט", width="stretch"):
-            html(f'<div class="fx">{more}</div>')
+    html("".join(out) + "</div>")
 
 
 def mix_block(ctx):
@@ -865,11 +861,14 @@ def funds_table(ctx, limits=None):
             if state != "none":
                 text += f'<br><span class="muted">{span(limit)}</span>'
             if x is not None and prior[code] is not None and x != prior[code]:
-                text += f'<br><span class="muted">יום: {points(x - prior[code])}</span>'
+                day = f' <span class="muted">יום {points(x - prior[code])}</span>'
+                head_, found_limit, tail = text.partition("<br>")
+                text = head_ + day + found_limit + tail
             cells.append(text)
         rows.append(cells)
     heads = ["קרן", *(["תאריך"] if mixed else []), "שווי ₪", "שינוי בשווי ₪"]
-    return grid([*heads, *(f"חשיפה ל{t}" for _, t in fund_limits.KINDS)], rows)
+    heads += [f"חשיפה ל{t}" for _, t in fund_limits.KINDS]
+    return grid(heads, rows, "lined")
 
 
 def limits_state(ctx, limits):
@@ -1388,7 +1387,9 @@ def card_screen(path, records, today):
 
 
 def funds_section(path, records, today, head):
-    i = controls(path, records)
+    picker, compared_to = st.columns([1, 3], vertical_alignment="bottom")
+    with picker:
+        i = controls(path, records)
     newest = screens.default_report(records)
     if i != newest:
         st.warning("מוצג דוח ישן מהאחרון")
@@ -1407,7 +1408,7 @@ def funds_section(path, records, today, head):
     )
     if known and older:
         line += f" · לחמישה ימים מול {', '.join(older)}"
-    (st.caption if known else st.warning)(line)
+    (compared_to.caption if known else compared_to.warning)(line)
     limits = fund_limits.load(path)
     for row in breaches(ctx, limits):
         st.error(breach_line(ctx, row))
@@ -1469,7 +1470,7 @@ def findings_section(ctx):
         if not items:
             st.info(f"אין ממצאים בסוג {KINDS[kind]}.")
     if items:
-        findings_columns(ctx, items, version)
+        findings_table(ctx, items, version)
     if any(x.get("bank") for g in items for x in g["events"]):
         html(
             '<div class="fx"><p class="muted">שינויי מחיר לפי שער הבנק, '

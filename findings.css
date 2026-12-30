@@ -95,6 +95,32 @@
 .fx h5.group.good{color:var(--pos)}
 /* three framed sections */
 .st-key-morning_card{gap:16px}
-.st-key-morning_card [class*="st-key-frame_"]{border:1px solid var(--dim);border-radius:10px}
-.st-key-morning_card [class*="st-key-frame_"] .fx-line{background:var(--head);border:0;border-bottom:1px solid var(--line);border-radius:6px;max-width:none}
-.st-key-morning_card .fx .finding.small{border:0;background:transparent;padding:0}
+[class*="st-key-frame_"]{border:1px solid var(--dim);border-radius:10px}
+[class*="st-key-frame_"] .fx-line{background:var(--head);border:0;border-bottom:1px solid var(--line);border-radius:6px;max-width:none}
+/* ruled tables */
+.fx .lined table{border:1px solid var(--line)}
+.fx .lined th,.fx .lined td{border:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.fx .lined th{background:var(--head)}
+.st-key-morning_card .alloc.exposure{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.fx.ftable{border:1px solid var(--line)}
+.fx .fhead,.fx .finding.small{display:grid;grid-template-columns:2fr 2.4fr 1.3fr 1fr;gap:8px;align-items:center}
+.fx .fhead{background:var(--head);color:var(--dim);font-size:13px;padding:5px 8px 5px 34px}
+.fx .frow{border-top:1px solid var(--line)}
+.fx .frow>summary{display:flex;align-items:center;gap:8px;padding:6px 8px;list-style:none;color:var(--fg)}
+.fx .frow>summary::-webkit-details-marker{display:none}
+.fx .frow>summary::after{content:"▾";width:18px;color:var(--accent)}
+.fx .frow[open]>summary::after{content:"▴"}
+.fx .frow[open]{background:var(--panel)}
+.fx .frow[open]>:not(summary){margin-inline:12px}
+.fx .rest{border-top:1px solid var(--line);padding:0 8px}
+.st-key-morning_card .fx .finding.small{flex:1;margin:0;border:0;background:transparent;padding:0}
+.st-key-morning_card .fx .finding.small h3{font-size:14px;margin:0}
+.st-key-morning_card .fx .finding.small p{font-size:14px}
+.st-key-morning_card .fx .finding.small p span:not(.mk){display:inline;margin-right:8px}
+/* asset bar inside its row */
+.fx .mini{display:inline-block;width:140px;height:8px;margin-left:8px;background:var(--line)}
+.fx .mini i{display:block;height:100%;background:var(--accent)}
+.fx .mini i.neg{background:var(--neg)}
+.st-key-morning_card .fx .frow>summary{padding:4px 10px!important}
+.st-key-morning_card .fx .finding.small h3{line-height:1.4!important;padding:0!important}
+.st-key-morning_card .fx .finding.small h3 [data-testid="stHeaderActionElements"]{display:none}

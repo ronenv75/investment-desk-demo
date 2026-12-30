@@ -104,15 +104,13 @@ def header(ctx, fund, data):
     previous = data["before"]["nav"] if data["before"] else None
     # In shekels only: it includes money in and out, so it is not a return.
     change = data["nav"] - previous if data["nav"] and previous else None
-    heads = ["מספר קרן", "תאריך", "שווי נכסים ₪", "שינוי בשווי ₪", "ניירות"]
-    cells = [
-        ltr(fund),
-        ltr(data["day"] or "חסר"),
-        amount(data["nav"]),
-        delta(change),
-        ltr(str(len(data["rows"]))),
-    ]
-    return fu.grid(heads, [cells])
+    return (
+        f'<div class="fx-line"><span><b>{e(fu.label(ctx, fund))}</b> · {ltr(fund)}</span>'
+        f"<span>שווי נכסים <b>{amount(data['nav'])}</b> ₪</span>"
+        f"<span>שינוי בשווי {delta(change)} ₪</span>"
+        f"<span>ניירות {ltr(str(len(data['rows'])))}</span>"
+        f"<span>תאריך <b>{ltr(data['day'] or 'חסר')}</b></span></div>"
+    )
 
 
 def bars(items):
@@ -159,7 +157,14 @@ def exposure(ctx, fund, data):
             return missing()
         return fu.points(share - then.get(title, (D(0), D(0)))[0])
 
-    rows, drawn = [], []
+    top = max((abs(share) for share, _ in now.values()), default=D(0)) or D(1)
+
+    def bar(share):
+        tone = "neg" if share < 0 else "pos"
+        width = float(abs(share) / top * 100)
+        return f'<span class="mini"><i class="{tone}" style="width:{width:.1f}%"></i></span>'
+
+    rows = []
     for title, (share, value) in now.items():
         if not value and not one.get(title, (0, 0))[1]:
             continue
@@ -167,26 +172,13 @@ def exposure(ctx, fund, data):
             [
                 e(title),
                 amount(value),
-                percent(share),
+                bar(share) + percent(share),
                 change(one, title, share),
                 change(five, title, share),
             ]
         )
-        drawn.append((title, share))
     heads = ["סוג נכס", "שווי ₪", "% מהקרן", "שינוי מאתמול", "שינוי 5 ימים"]
-    return fu.grid(heads, rows) + f'<div class="bars">{bars(drawn)}</div>'
-
-
-def top_holdings(data):
-    """The largest long positions of the fund."""
-    rows = [
-        [e(r["name"]), e(kind(r["code"])), amount(r["value"]), percent(r["weight"])]
-        for r in data["rows"]
-        if r["value"] is not None and r["value"] > 0
-    ][:TOP]
-    if not rows:
-        return "<p>אין אחזקה עם שווי.</p>"
-    return fu.grid(["נייר", "סוג", "שווי ₪", "% מהקרן"], rows)
+    return fu.grid(heads, rows, "lined")
 
 
 def top_companies(ctx):
@@ -203,23 +195,10 @@ def top_companies(ctx):
             )
     if not rows:
         return ""
-    return fu.grid(["חברה", "סדרות · אחוז", "סה״כ חוב · אחוז"], rows[:TOP])
+    return fu.grid(["חברה", "סדרות · אחוז", "סה״כ חוב · אחוז"], rows[:TOP], "lined")
 
 
 def holdings(data, search=""):
-    groups = {}
-    for r in data["rows"]:
-        # Long and short are listed apart, never netted.
-        short = r["value"] is not None and r["value"] < 0
-        groups.setdefault(kind(r["code"]) + (" (שורט)" if short else ""), []).append(r)
-    summary = []
-    for title, rows in groups.items():
-        values = [r["value"] for r in rows]
-        total = None if any(v is None for v in values) else sum(values, D(0))
-        share = total * 100 / data["nav"] if total is not None and data["nav"] else None
-        summary.append((total or D(0), [e(title), str(len(rows)), percent(share),
-                                        amount(total)]))  # fmt: skip
-    summary.sort(key=lambda x: -x[0])
     lines = []
     wanted = " ".join(search.split())
     for r in data["rows"]:
@@ -243,17 +222,15 @@ def holdings(data, search=""):
                 e(kind(r["code"])),
             ]
         )
-    out = "<h5>ריכוז אחזקות</h5>" + fu.grid(
-        ["סוג נכס", "ני״ע", "% מהקרן", "שווי ₪"], [x[1] for x in summary]
-    )
     heads = ["מספר נייר", "שם", "% מהקרן", "שווי ₪", "שינוי בשווי", "כמות",
              "שינוי כמות", "סוג"]  # fmt: skip
-    out += f"<h5>אחזקות ({len(lines)})</h5><div class='tall'>{fu.grid(heads, lines)}"
-    out += "</div>"
+    out = f"<h5>אחזקות ({len(lines)}) · מהגדולה לקטנה</h5>"
+    out += f"<div class='tall'>{fu.grid(heads, lines, 'lined')}</div>"
     if data["sold"]:
         out += "<h5>נמכרו מאז הדוח הקודם</h5>" + fu.grid(
             ["שם", "שווי בדוח הקודם ₪"],
             [[e(o["name"]), amount(o["value"])] for o in data["sold"]],
+            "lined",
         )
     return out
 
@@ -289,17 +266,20 @@ def render(path, records):
     ctx, fund = choose(path, records)
     data = facts(ctx, fund)
     html('<i class="fx-a"></i>')
-    html(f'<div class="fx card-head">{header(ctx, fund, data)}</div>')
-    if data["before"] is None:
-        st.caption("אין דוח של יום המסחר הקודם לקרן, ולכן שינויים מוצגים כחסר.")
-    limits = fund_limits.load(path)
-    for row in fu.breaches(ctx, limits):
-        st.error(fu.breach_line(ctx, row))
-    html(fu.exposure_block(ctx, limits))
-    fu.limits_form(path, fund)
-    section("חלוקת נכסים", exposure(ctx, fund, data))
-    section(f"{TOP} האחזקות הגדולות", top_holdings(data))
+    with fu.frame("card_head"):
+        html(f'<div class="fx">{header(ctx, fund, data)}</div>')
+        if data["before"] is None:
+            st.caption("אין דוח של יום המסחר הקודם לקרן, ולכן שינויים מוצגים כחסר.")
+        limits = fund_limits.load(path)
+        for row in fu.breaches(ctx, limits):
+            st.error(fu.breach_line(ctx, row))
+        html(fu.exposure_block(ctx, limits))
+        fu.limits_form(path, fund)
+    with fu.frame("card_assets"):
+        section("חלוקת נכסים", exposure(ctx, fund, data))
     if companies := top_companies(ctx):
-        section("החברות שהקרן הכי חשופה לחוב שלהן", companies)
-    search = st.text_input("חיפוש באחזקות · שם או מספר נייר", key="card_search")
-    html(f'<div class="fx">{holdings(data, search)}</div>')
+        with fu.frame("card_companies"):
+            section("החברות שהקרן הכי חשופה לחוב שלהן", companies)
+    with fu.frame("card_holdings"):
+        search = st.text_input("חיפוש באחזקות · שם או מספר נייר", key="card_search")
+        html(f'<div class="fx">{holdings(data, search)}</div>')
