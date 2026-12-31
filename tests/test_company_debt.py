@@ -64,3 +64,26 @@ def test_a_share_is_not_listed_as_the_companys_debt(tmp_path, monkeypatch):
         assert bool(table) == bool(bonds), f
         without, with_bonds = without + (not bonds), with_bonds + bool(bonds)
     assert without and with_bonds
+
+
+def test_a_company_row_opens_to_each_series_in_each_fund(tmp_path, monkeypatch):
+    monkeypatch.setenv("DESK_ENV", "UAT")
+    path = start.empty(tmp_path / "Home", demo=False)
+    folder_import.load(path, sorted(folder_import.DEMO_FOLDER.glob("*.xlsx"))[-1:])
+    newest = fu.screens.default_report(imports.catalog(path))
+    ctx = fu.load(path, newest, "all", None)
+    g = next(
+        g
+        for g in ctx["issuers"]
+        if g["scope"]["holders"] and fu.series_cell(ctx, g).count("<br>")
+    )
+    table = fu.by_fund(ctx, g, True)
+    assert all(fu.e(fu.label(ctx, f)) in table for f in ctx["funds"])
+    # One row per series held, and the total row carries the company's share.
+    assert table.count("<tr>") == fu.series_cell(ctx, g).count("<br>") + 3
+    total = table.split("<tr>")[-1]
+    for f in ctx["funds"]:
+        assert f"<b>{fu.share_cell(g['funds'][f])}</b>" in total
+    assert f"<b>{fu.share_cell(g['scope'])}</b>" in total
+    opened = dict(fu.issuer_tabs(ctx))
+    assert any(table in html for html in opened.values())

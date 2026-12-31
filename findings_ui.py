@@ -982,6 +982,53 @@ def series_cell(ctx, g):
     return "<br>".join(lines)
 
 
+def share_cell(x):
+    """The share of one fund, or of all of them. A dash where nothing is held."""
+    lines = []
+    if x["long"]:
+        lines.append(ltr(fx.pct(x["pct"])))
+    if x["short"]:
+        lines.append("שורט " + ltr(fx.pct(x["pct_short"])))
+    if x["missing"]:
+        lines.append('<span class="muted">חסר</span>')
+    return "<br>".join(lines) or "—"
+
+
+def by_fund(ctx, g, bonds):
+    """One issuer: each security the funds hold, against each fund."""
+    funds = ctx["funds"]
+    parts = _parts(ctx, funds, 0)
+    held = {}
+    for sid, s in g["securities"].items():
+        t = held_now(ctx, sid)
+        if (s["kind"] == "bond" or not bonds) and (t["long"] or t["short"]):
+            series = bonds and fx.series_of(s["name"], g["name"])
+            held[sid] = series or s["name"]
+
+    def row(title, sids):
+        cells = [share_cell(fx.total(parts, [f], sids)) for f in funds]
+        return [title, *cells, share_cell(fx.total(parts, funds, sids))]
+
+    rows = [row(e(name), [sid]) for sid, name in held.items()]
+    if len(rows) > 1:
+        rows.append([f"<b>{c}</b>" for c in row("סה״כ", list(held))])
+    heads = ["סדרה" if bonds else "נייר", *(e(label(ctx, f)) for f in funds)]
+    return grid([*heads, "כל הקרנות"], rows, "lined")
+
+
+def open_rows(heads, rows):
+    """A table whose every row opens. `rows` is [(cells, what opens under it)]."""
+    cols = f"cols{len(heads)}"
+    head = "".join(f"<span>{h}</span>" for h in heads)
+    body = "".join(
+        '<details class="irow"><summary>'
+        + "".join(f"<span>{c}</span>" for c in cells)
+        + f"</summary>{inside}</details>"
+        for cells, inside in rows
+    )
+    return f'<div class="itable {cols}"><div class="ihead">{head}</div>{body}</div>'
+
+
 def largest_first(g):
     """By the size of the holding in the funds in scope, long or short."""
     x = g["scope"]
@@ -989,7 +1036,7 @@ def largest_first(g):
 
 
 def issuer_tabs(ctx):
-    """(tab title, table) by the kind of paper: large issuers, no fund names."""
+    """(tab title, table) by the kind of paper. A row opens to the funds."""
     codes = {
         sid: held["code"]
         for part in ctx["hist"]["snaps"].values()
@@ -1016,7 +1063,7 @@ def issuer_tabs(ctx):
         ]
         if debt:
             row.insert(1, series_cell(ctx, g))
-        rows[title].append(row)
+        rows[title].append((row, by_fund(ctx, g, debt)))
     heads = ["מנפיק", "שווי ₪ · אחוז", "שינוי מאתמול", "שינוי 5 ימים"]
     wide = ["חברה", "סדרות · אחוז", "סה״כ חוב · אחוז", *heads[2:]]
     empty = f"<p>אין מנפיק עם {ISSUER_FLOOR}% ומעלה.</p>"
@@ -1024,7 +1071,7 @@ def issuer_tabs(ctx):
     return [
         (
             f"{title} ({len(found_)})",
-            grid(wide if title == "קונצרני" else heads, found_)
+            open_rows(wide if title == "קונצרני" else heads, found_)
             if found_
             else (none if title == "קונצרני" else empty),
         )
@@ -1039,7 +1086,8 @@ def issuers_window(ctx):
         tables = issuer_tabs(ctx)
         html(
             '<p class="muted">קונצרני: כל החברות, מהחשיפה הגדולה לקטנה, אחוז מהתיק. '
-            f"ממשלתי ומניות: מנפיקים מ־{ISSUER_FLOOR}% ומעלה.</p>"
+            f"ממשלתי ומניות: מנפיקים מ־{ISSUER_FLOOR}% ומעלה. "
+            "לחיצה על שורה פותחת את הפירוט לפי קרן.</p>"
         )
         for tab, (_, table_) in zip(st.tabs([t for t, _ in tables]), tables):
             with tab:

@@ -124,3 +124,23 @@
 .st-key-morning_card .fx .frow>summary{padding:4px 10px!important}
 .st-key-morning_card .fx .finding.small h3{line-height:1.4!important;padding:0!important}
 .st-key-morning_card .fx .finding.small h3 [data-testid="stHeaderActionElements"]{display:none}
+
+/* issuers: ruled rows that open to a table of the funds */
+.fx .itable{border:1px solid var(--line);margin-bottom:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.fx .ihead,.fx .irow>summary{display:grid!important;gap:8px;align-items:center;padding:6px 8px!important;list-style:none}
+.fx .cols4 .ihead,.fx .cols4 summary{grid-template-columns:18px 2fr 1.6fr 1fr 1fr}
+.fx .cols5 .ihead,.fx .cols5 summary{grid-template-columns:18px 1.6fr 1.6fr 1.4fr 1fr 1fr}
+.fx .ihead{background:var(--head);color:var(--dim);font-size:13px}
+.fx .ihead::before{content:""}
+.fx .irow{border-top:1px solid var(--line)}
+.fx .irow>summary{color:var(--fg);cursor:pointer}
+.fx .irow>summary::-webkit-details-marker{display:none}
+.fx .irow>summary::before{content:"▸";color:var(--accent)}
+.fx .irow[open]>summary::before{content:"▾"}
+.fx .irow[open]{background:var(--panel)}
+.fx .irow>.scroll{margin:0 26px 8px 8px}
+.fx .irow>.scroll td,.fx .irow>.scroll th{text-align:center}
+.fx .irow>.scroll table{font-size:13px}
+.fx .irow>.scroll th{white-space:normal!important;line-height:1.25}
+.fx .irow>.scroll th,.fx .irow>.scroll td{padding:5px 4px!important}
+.fx .irow>.scroll{margin-inline:8px}
