@@ -908,7 +908,7 @@ def openings_block(ctx):
     return (
         f"<details class='block'><summary>פתיחת מרווחים בחמישה ימי מסחר "
         f"({len(rows)}), מהגדולה לקטנה</summary><p class='muted'>אין עדיין סף מאושר "
-        f"לשינוי מצטבר, ולכן דבר כאן אינו מסומן. נכנסת לממצאים פתיחה בגובה הסף "
+        f"לשינוי מצטבר, ולכן דבר כאן אינו מסומן. נכנסת לתנועות הבולטות פתיחה בגובה הסף "
         f"היומי ({ctx['limit']} נ״ב) ומעלה.</p>{table}</details>"
     )
 
@@ -1410,7 +1410,7 @@ def top_section(path, records, today, head):
         html(nav_line(ctx))
     links = (
         ("sec-funds", "קרנות"),
-        ("sec-findings", f"ממצאים ({len(found(ctx))})"),
+        ("sec-findings", f"תנועות בולטות ({len(found(ctx))})"),
         ("sec-holdings", "החזקות"),
     )
     anchors = "".join(f'<a href="#{i}" target="_self">{t}</a>' for i, t in links)
@@ -1450,13 +1450,13 @@ def findings_section(ctx):
     """Returns what could not be checked, for its window among the tools."""
     version, limits = S.find_version, fund_limits.load(ctx["path"])
     items = found(ctx)
-    html('<span id="sec-findings"></span>' + bar(f"ממצאים ({len(items)})"))
+    html('<span id="sec-findings"></span>' + bar(f"תנועות בולטות ({len(items)})"))
     skipped = not_checked(ctx)
     if all(any((f, c) in limits for c, _ in fund_limits.KINDS) for f in ctx["funds"]):
         skipped = [x for x in skipped if x != "מגבלות מדיניות"]
     if not items:
         extra = len(others(ctx))
-        text = "אין ממצאים."
+        text = "אין תנועות בולטות."
         if extra:
             text += f" יש {extra} חריגים אחרים, בחלון למטה."
         if skipped:
@@ -1468,7 +1468,7 @@ def findings_section(ctx):
         st.info(text)
     if items:
         kind = st.radio(
-            "ממצאים",
+            "תנועות בולטות",
             list(KINDS),
             format_func=KINDS.get,
             key="find_kind",
@@ -1477,7 +1477,7 @@ def findings_section(ctx):
         )
         items = [g for g in items if of_kind(g, kind)]
         if not items:
-            st.info(f"אין ממצאים בסוג {KINDS[kind]}.")
+            st.info(f"אין תנועות בולטות בסוג {KINDS[kind]}.")
     if items:
         findings_table(ctx, items, version)
     if any(x.get("bank") for g in items for x in g["events"]):
