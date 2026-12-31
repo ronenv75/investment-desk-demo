@@ -532,76 +532,6 @@ def findings_table(ctx, items, version):
     html("".join(out) + "</div>")
 
 
-def mix_block(ctx):
-    """Composition by asset type: the scope together, its change, and each fund."""
-    funds = ctx["funds"]
-
-    def at(scope, n):
-        parts = {}
-        for f in scope:
-            date_ = fx.back(ctx["dates"][f], n) if ctx["dates"][f] else None
-            parts[f] = ctx["hist"]["snaps"].get((f, date_)) if date_ else None
-        return fx.mix(parts, scope)
-
-    def shares(found_, key):
-        if not found_ or found_[1][key] is None or not found_[0]:
-            return None
-        return tuple(v * 100 / found_[0] for v in found_[1][key])
-
-    def cell(found_, key):
-        share = shares(found_, key)
-        if share is None:
-            return '<span class="muted">חסר</span>'
-        text = ltr(fx.money(found_[1][key][0])) + " · " + ltr(fx.pct(share[0]))
-        if found_[1][key][1]:
-            text += (
-                "<br>שורט "
-                + ltr(fx.money(found_[1][key][1]))
-                + " · "
-                + ltr(fx.pct(share[1]))
-            )
-        return text
-
-    def change(now, then, key):
-        a, b = shares(now, key), shares(then, key)
-        if a is None or b is None:
-            return signed(None)
-        text = points(a[0] - b[0])
-        if a[1] or b[1]:
-            text += "<br>שורט " + points(a[1] - b[1])
-        return text
-
-    now, one, five = at(funds, 0), at(funds, 1), at(funds, fx.SESSIONS)
-    single = {f: at([f], 0) for f in funds} if len(funds) > 1 else {}
-    rows, head = [], []
-    for key, title, _ in fx.GROUPS:
-        share = shares(now, key)
-        if share is not None and not any(share) and not any(shares(five, key) or ()):
-            continue
-        rows.append(
-            [title, cell(now, key), change(now, one, key), change(now, five, key)]
-            + [cell(single[f], key) for f in single]
-        )
-        if key in ("corporate", "government", "equity"):
-            text = f"{title} {ltr(fx.pct(share[0] if share else None))}"
-            if share and share[1]:
-                text += f" (שורט {ltr(fx.pct(share[1]))})"
-            head.append(text)
-    heads = ["סוג", "שווי ₪ · אחוז", "שינוי מאתמול", "שינוי 5 ימים"]
-    heads += [e(label(ctx, f)) for f in single]
-    mixed = (
-        " התאריכים שונים בין הקרנות; כל קרן מושווית ליום הקודם שלה."
-        if len({ctx["dates"][f] for f in funds}) > 1
-        else ""
-    )
-    return (
-        f"<details class='block'><summary>הרכב התיק: {' · '.join(head)}</summary>"
-        "<p class='muted'>לפי קוד הנכס בקובץ הבנק. שינוי בנקודות אחוז מהשווי. "
-        f"דירוג וענף אינם נכללים עדיין.{mixed}</p>"
-        f"{grid(heads, rows)}</details>"
-    )
-
-
 # The cards above the findings: what the funds hold, before what moved.
 CARDS = (
     ("מניות", ("equity",)),
@@ -1182,31 +1112,6 @@ def other_exceptions(ctx):
     return (
         f"<details class='block'><summary>{mk}{head} "
         f"</summary>{grid(['קרן', 'נושא', 'מה'], rows)}</details>"
-    )
-
-
-def summary_line(ctx):
-    x = summary(ctx)
-
-    def share(value):
-        return value * 100 / x["nav"] if value is not None and x["nav"] else None
-
-    def part(title, key):
-        value, short = x[key], x[key + "_short"]
-        text = f"{title} <b>{ltr(fx.money(value))}</b> ₪ · {ltr(fx.pct(share(value)))}"
-        if short:
-            text += (
-                f" · שורט <b>{ltr(fx.money(short))}</b> ₪ · {ltr(fx.pct(share(short)))}"
-            )
-        return f"<span>{text}</span>"
-
-    used = sorted({ctx["dates"][f] or "חסר" for f in ctx["funds"]})
-    note = " · תאריכים שונים בין הקרנות" if len(used) > 1 else ""
-    etf = part("קרנות סל", "etf") if x["etf"] != 0 or x["etf_short"] else ""
-    return (
-        f'<div class="fx-line"><span>שווי <b>{ltr(fx.money(x["nav"]))}</b> ₪</span>'
-        f"{part('אג״ח', 'bond')}{part('מניות', 'equity')}{etf}"
-        f"<span>נתונים ליום <b>{ltr(', '.join(used))}</b>{note}</span></div>"
     )
 
 

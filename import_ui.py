@@ -1,39 +1,21 @@
 """Local file workspace. Shares the desk navigation, theme, tables and analytics."""
 
-import os
 import sqlite3
-import subprocess
-from datetime import UTC, date, datetime
-from decimal import ConversionSyntax, Decimal, InvalidOperation, localcontext
+from decimal import ConversionSyntax, Decimal, InvalidOperation
 from hashlib import sha256
 
 import streamlit as st
 
 import desk_errors
-import market_snapshot
-import morning_ui
 import rights
-import valuation as derived
 from desk import (
-    bar,
-    business,
     coverage,
     e,
-    events,
-    exposure_table,
-    html,
     ltr,
     number,
-    overview,
-    portfolio,
-    security,
     table,
 )
 from diagnose_workbook import structural_report
-from financial.engine import calculate
-from financial.history_view import bond_scope, comparison_issue, relative_coverage
-from financial.issuers import aggregate
-from financial.metrics import context, display
 from financial.metrics import number as metric_number
 from imports import (
     DEV_DB,
@@ -46,7 +28,6 @@ from imports import (
     preview,
     profile_bytes,
     reconciliation_blocked,
-    replay,
     reviewed_profile,
     saved_types,
 )
@@ -66,26 +47,13 @@ from ingestion.workbook import (
 S = st.session_state
 
 
-def switch(business_entry=False, development=False):
-    change_profile()
-    S.development = development
-    S.business_entry = business_entry
-    S.files = business_entry or not S.files
-    S.page = "data" if S.files else "overview"
-
-
 def open_report(i):
     S.show_import = False
     S.file_id = i
-    S.page = "overview"
+    S.page = "findings"
     S.file_fund = "all"
     S.file_period = "daily"
     S.pop("file_date", None)
-
-
-def choose(f):
-    S.file_fund = f
-    S.page = "portfolio"
 
 
 def source_warnings(s, has_policy=False):
@@ -130,53 +98,6 @@ def sign_errors(snapshot, control):
         if amount and weight and ((amount < 0) ^ (nav < 0) ^ (weight < 0)):
             count += 1
     return count
-
-
-def bank_chart(snapshot, fund):
-    """Present archived D/K buckets, without deriving weights from positions."""
-    allocation = snapshot["reconciliation"][fund]["allocation"]
-    accounting = {
-        row["asset_code"]
-        for row in snapshot.get("accounting", {}).values()
-        if row["Fund ID"] == fund and row["asset_code"] != "100"
-    }
-    with localcontext(context()):
-        entries = []
-        items = []
-        for code, bucket in sorted(allocation.items()):
-            weight = bucket["weight"]
-            value = Decimal(weight) if weight is not None else None
-            if code in accounting:
-                items.append((value, bucket["covered"], bucket["count"]))
-            else:
-                label = dd.LABELS.get(code, f"סיווג מקומי {code}")
-                entries.append((label, value, bucket["covered"], bucket["count"]))
-        if items:
-            covered = sum(n for _, n, _ in items)
-            subtotal = sum(v for v, _, _ in items if v is not None) if covered else None
-            entries.append(
-                ("סעיפים חשבונאיים", subtotal, covered, sum(n for _, _, n in items))
-            )
-        values = [v for _, v, _, _ in entries if v is not None]
-        scale = max(map(abs, values), default=Decimal(0))
-        lines = []
-        for label, value, covered, count in entries:
-            if covered != count:
-                label += f" · כיסוי {covered}/{count}"
-            axis = bar(value, scale) if value is not None else "<span></span>"
-            lines.append(
-                f'<div class="segment"><span>{e(label)}</span>{axis}{number(value, "%")}</div>'
-            )
-        total = sum(values) if values else None
-        if total is None or any(n != count for _, _, n, count in entries):
-            footer = f"כיסוי חלקי · סכום משקלים זמינים {number(total, '%')}"
-        else:
-            footer = f"סך הכול {number(total, '%')} · יתרה מול 100% {number(Decimal(100) - total, '%')}"
-        return (
-            '<section class="panel"><h4>התפלגות נכסי הקרן · ציר אפס במרכז</h4>'
-            + "".join(lines)
-            + f'<div class="foot">{footer}</div></section>'
-        )
 
 
 BLOCKERS = {
@@ -1238,356 +1159,22 @@ def upload(path):
         S.pending_report = i
         st.rerun()
     if st.button("ביטול יבוא", key="abort_import"):
-        S.page = "overview"
+        S.page = "findings"
         st.rerun()
 
 
-def observations(r, a, names, confirmed):
-    def delta(x, key):
-        if not confirmed or not r["previous"]:
-            return number(None)
-        return number(x, "", True) + (
-            " ◆ סף" if x is not None and x.copy_abs() >= a["thresholds"][key] else ""
-        )
-
-    st.caption("שינוי בין תצפיות בלבד בנ״ב · ◆ הגעה לסף או מעבר לו · ללא התראה יומית")
-    observed = "לא ידוע" if r["stamp"].startswith("unknown-") else r["stamp"]
-    html(
-        f"""<div class="strip"><span>תצפית קודמת · {ltr(r["previous"] or "חסר")}</span><span>תצפית נוכחית · {ltr(observed)}</span></div>"""
-    )
-    table(
-        "תצפיות שוק",
-        "נייר|שינוי יומי מדווח|מחזור מדווח|Δ תשואה נ״ב|Δ מרווח נ״ב",
-        [
-            [
-                security(s, names),
-                number(x["price"], "%", True),
-                number(x["reported_turnover"]),
-                delta(r["deltas"][s][0], "yield"),
-                delta(r["deltas"][s][1], "spread"),
-            ]
-            for s, x in r["market"].items()
-        ],
-    )
-
-
-def capture_status(stamp, capture):
-    now = datetime.now(UTC)
-    state = (
-        "בתוקף לפי הגיל המוגדר"
-        if market_snapshot.fresh(stamp, now, capture["max_age_seconds"])
-        else "מחוץ לחלון הטריות"
-    )
-    st.caption(
-        f"שוק {stamp} · לכידה {capture['at']} · {state} בבדיקה {now:%H:%M:%S} UTC · אין ניטור רציף"
-    )
-
-
-def market_panel(path, record):
-    st.subheader("תמונת שוק יומית")
-    last = market_snapshot.latest(path)
-    if last:
-        capture_status(last["stamp"], last)
-        st.button(
-            f"שחזור תמונת שוק אחרונה #{last['id']}",
-            key="market_restore",
-            on_click=open_report,
-            args=(last["id"],),
-        )
-    else:
-        st.caption("טרם נשמרה תמונת שוק דרך Excel פתוח.")
-    if not morning_ui.local_access():
-        st.caption("לכידה זמינה רק בחיבור מקומי לשרת מקומי.")
-        return
-    profile = path.parent / market_snapshot.PROFILE
-    if not profile.is_file():
-        st.info(
-            "ללכידה נדרש קובץ market-snapshot.json מקומי עם מיפוי מאומת של מקורות Terminal."
-        )
-        st.button("עדכון ושמירת תמונת שוק", key="market_capture", disabled=True)
-        return
-    i, days, _ = record
-    st.caption(
-        f"בסיס האחזקות הוא הדוח האחרון שנשמר #{i} · שיערוך {days}. יש לפתוח את חוברות המניות והאג״ח באותו מופע Excel. הפעולה אינה מרעננת את המקור."
-    )
-    if not st.button("עדכון ושמירת תמונת שוק", key="market_capture", type="primary"):
-        return
-    try:
-        config = decode_profile(profile.read_bytes())
-        with st.spinner("בדיקת חיבור, טריות ועקביות בין החוברות"):
-            saved = market_snapshot.update(path, i, config)
-    except (
-        ValueError,
-        TypeError,
-        KeyError,
-        AttributeError,
-        ArithmeticError,
-        OverflowError,
-        OSError,
-        sqlite3.Error,
-        subprocess.SubprocessError,
-    ) as exc:
-        reason = {
-            "count": "ספירת המקור חסרה או אינה תואמת לטווח",
-            "cell": "תא נדרש ריק או מכיל שגיאת Excel",
-            "header": "כותרות המקור אינן תואמות לפרופיל",
-            "id": "לא ניתן לקרוא מזהה נייר ללא אובדן דיוק",
-            "age": "לא הוגדר חלון טריות תקין",
-            "stale": "מועד השוק ישן או עתידי",
-            "clock": "נדרש מועד שוק אחיד כולל אזור זמן",
-            "offline": "אין אישור לחיבור פעיל",
-            "excel": "אין גישה למופע Excel פעיל",
-            "closed": "חוברת מקור אינה פתוחה במופע הפעיל",
-            "unstable": "הנתונים השתנו במהלך הקריאה",
-            "busy": "Excel עסוק בחישוב",
-            "conflict": "קיימת תצפית אחרת באותו מועד",
-            "older": "כבר קיימת תצפית מאוחרת יותר",
-            "base": "דוח האחזקות השתנה או אינו מתאים ללכידה",
-            "mapping_required": "נדרש מיפוי Terminal מאומת ונעול לדוח",
-            "reference_window": "מיפוי Terminal אינו תקף למועד התצפית",
-            "incomplete": "נתונים חלקיים או חסרים",
-            "identity": "מזהה חסר, כפול או סיווג סותר",
-            "unmatched": "אין התאמה לאחזקות",
-            "units": "יחידות המקור אינן תואמות",
-        }.get(str(exc), "יש לבדוק את המיפוי, החיבור ותקינות הנתונים")
-        if isinstance(exc, subprocess.TimeoutExpired):
-            reason = "Excel לא השיב בזמן"
-        st.error(f"תמונת השוק לא נשמרה · {reason}. ההיסטוריה נשמרה.")
-        return
-    S.notice = "התצפית כבר שמורה" if saved == i else f"תמונת השוק נשמרה בדוח #{saved}"
-    S.pending_report = saved
-    st.rerun()
-
-
-def render(path, periods, labels):
+def render(path):
     if "pending_report" in S:
-        morning = S.get("page") == "findings"
         saved = S.pop("pending_report")
-        if S.get("business_entry") and (records := catalog(path)):
+        if records := catalog(path):
             # A file of an earlier date is history: keep showing the newest day.
             import screens
 
             saved = screens.default_report(records)
         open_report(saved)
-        if morning:
-            S.page = "findings"  # loaded from the morning page: stay on it
-    records = catalog(path, valuation_labels=True)
-    if S.get("business_entry") and not S.get("development"):
-        import screens
+    import screens
 
-        return screens.business(path, records)
-    if S.page == "data":
-        if records and S.get("business_entry"):
-            morning_report = st.selectbox("דוח לתמונת בוקר", [r[0] for r in records])
-            morning_ui.panel(path, morning_report)
-            with st.expander("לכידה חיה · Live Capture"):
-                market_panel(path, records[0])
-        upload(path)
-    if not records:
-        st.info("אין דוחות יבוא · בחירת חוברת במרכז הנתונים")
-        return
-    if "notice" in S:
-        st.success(S.pop("notice"))
-    with st.expander("ארכיון יבוא · שחזור דוחות"):
-        for i, d, t in records:
-            if t.startswith("unknown-"):
-                t = "מועד שוק לא ידוע"
-            st.button(
-                f"שחזור #{i} · {d} · {t}",
-                key=f"restore{i}",
-                on_click=open_report,
-                args=(i,),
-            )
-    i = S.get("file_id", records[0][0])
-    r, a, data, m = replay(path, i)
-    if "capture" in m:
-        capture_status(m["confirmed"], m["capture"])
-    day = r["day"]
-    s = data[day]
-    left, mid, right = st.columns(3)
-    funds = sorted(s["coverage"])
-    f = left.selectbox(
-        "קרן",
-        ["all", *funds],
-        key="file_fund",
-        format_func=lambda f: "כל הקרנות" if f == "all" else f,
-    )
-    dates = s.get("fund_dates", {})
-    mixed = f == "all" and len(set(dates.values())) > 1
-    if mixed:
-        st.info("תאריכי השיערוך שונים. בחרו קרן להשוואה לפי תאריכי השיערוך שלה.")
-    valuation = dates.get(f, day)
-    from datetime import timedelta
-
-    latest = date.fromisoformat(valuation) - timedelta(days=1)
-    previous = max(
-        (d for d in m.get("fund_pairs", {}).get(f, data) if d < valuation), default=None
-    )
-    if not mixed:
-        st.caption(f"שיערוך אחזקות {valuation} · שיערוך קודם זמין {previous or 'חסר'}")
-    if S.get("file_date") and S.file_date > latest:
-        S.pop("file_date", None)
-    period = mid.selectbox(
-        "השוואת אחזקות",
-        list(periods),
-        format_func=lambda k: "שיערוך קודם זמין" if k == "daily" else periods[k],
-        key="file_period",
-        disabled=mixed,
-    )
-    sel = (
-        right.date_input(
-            "תאריך בסיס",
-            max_value=latest,
-            value=date.fromisoformat(previous) if previous else latest,
-            key="file_date",
-        ).isoformat()
-        if period == "selected" and not mixed
-        else None
-    )
-    if (
-        "fund_pairs" in m
-        and m.get("environment") != "development"
-        and S.get("business_entry")
-        and morning_ui.local_access()
-    ):
-        derived.offer(st, path, i, m)
-    # Every report passes the valuation controls, including the old layouts.
-    r, a, data, m = derived.view(path, i, None if f == "all" else f, sel)
-    if "valuation_version" in r:
-        st.caption("השוואה נגזרת · " + " · ".join(r["valuation_version"][:2]))
-    if reason := r.get("valuation_warning"):
-        st.warning(
-            "אין השוואה יומית או התראות שינוי אחזקה · "
-            + {
-                "missing_calendar": "אין לוח שיערוך מאומת לקרן",
-                "calendar_out_of_range": "אין כיסוי לתאריך הקודם",
-                "missing_snapshot": "חסר דוח ביום המסחר הקודם",
-                "mixed_fund_dates": "יש לבחור קרן להשוואה",
-            }.get(reason, reason)
-            + " · שיערוך קודם זמין הוא להשוואה היסטורית בלבד."
-        )
-    if r.get("recorded_only"):
-        st.warning(
-            "דוח ישן · תוצאות כפי שנרשמו בזמן היבוא אינן מאומתות לפעולה. המקור נשמר לשחזור."
-        )
-    day = r["day"]
-    s = data[day]
-    if f != "all" or period != "daily":
-        st.info("תצוגה נגזרת · מקורות נעולים")
-    else:
-        st.info(f"דוח יבוא מאומת #{i}")
-    b = r["comparisons"]["daily" if mixed else period]
-    if period == "daily" and b["status"] != "VALID":
-        b = r["comparisons"].get("last_available", b)
-    valuation_label = ", ".join(sorted(set(dates.values()))) if mixed else day
-    base_label = "לפי קרן" if mixed else f"{b['day'] or 'חסר'} {business(b['reason'])}"
-    st.write(
-        f"אחזקות {valuation_label} · גרסה {r['version']} | תצפית שוק {m['confirmed'] or 'לא ידוע'} · גרסה {m['refs']['market'][1]} | יבוא {m.get('imported_at', 'לא תועד')} | בסיס {base_label} | כיסוי {coverage(*map(sum, zip(*r['coverage'].values())))}"
-    )
-    has_policy = has_history = False
-    if S.get("business_entry") and "fund_pairs" in m and S.page != "data":
-        has_policy = morning_ui.policy(path, i, s, r, a)
-        if S.page in ("overview", "alerts"):
-            has_history = morning_ui.morning_view(path, i, f, a)
-    if not has_history:
-        st.caption(
-            "יבוא סטטי · שינוי יומי מדווח בלבד. התראות שוק נבדקות בנפרד בתמונת הבוקר ההיסטורית."
-        )
-    if not has_history and (not m["confirmed"] or not r["previous"]):
-        st.info(
-            "אין זוג תצפיות שוק מאומתות לשינוי היסטורי. השוואת האחזקות נבדקת בנפרד."
-        )
-    with st.expander("גרסאות, תצורה וכללי חישוב"):
-        st.json({k: v for k, v in m.items() if k != "item_types"})
-    if S.page != "data":
-        source_warnings(s, has_policy)
-    names = labels(s)
-    if S.page == "overview":
-        overview(r, a, names)
-        fund_control(s)
-        if has_history:
-            with st.expander("תצפיות סטטיות מדוחות יבוא"):
-                observations(r, a, names, m["confirmed"])
-        else:
-            observations(r, a, names, m["confirmed"])
-    elif S.page == "alerts":
-        pr = st.selectbox(
-            "עדיפות",
-            ["all", "HIGH", "NORMAL"],
-            format_func={"all": "הכול", "HIGH": "גבוהה", "NORMAL": "רגילה"}.get,
-        )
-        kind = st.selectbox(
-            "סוג",
-            ["all", "holding", "exposure", "market"],
-            format_func={
-                "all": "הכול",
-                "holding": "אחזקה",
-                "exposure": "חשיפה",
-                "market": "שוק",
-            }.get,
-        )
-        events(a, names, priority=pr, kind=kind)
-        with st.expander("סיבות לחסימה"):
-            st.json(a["market_status"])
-    elif S.page == "portfolio" and f != "all":
-        base = None
-        if b["version"]:
-            old = data[b["day"]]
-            base = calculate({b["day"]: old}, r["config"])
-            names = {**labels(old), **names}
-        chart = bank_chart(s, f) if s.get("dictionary") else None
-        issue = comparison_issue(s, old if base and b["day"] < day else None, f)
-        if chart is not None:
-            ids = {
-                sid
-                for side in r["analytics"][f].values()
-                for sid in side["bonds"].get("all", {}).get("ids", [])
-            }
-            full, covered, n, total = bond_scope(s, f, ids)
-            relative = relative_coverage(full, covered)
-
-            def pct(x):
-                return display(x) + "%" if x is not None else "חסר"
-
-            st.write(
-                f"אג״ח ממשקל ה־NAV לפי K חתום · כלל האג״ח {pct(full)} · מכוסה מהקרן {pct(covered)} · כיסוי מתוך האג״ח {relative + '%' if relative else 'חסר'} · ניירות {n} מתוך {total}"
-            )
-            st.caption(
-                "המשקל המלא כולל גם כמות אפס. הכיסוי כולל התאמות בניתוח לונג ושורט לכמויות שאינן אפס. הכיסוי הכספי לכל מדד מבוסס על שווי מוחלט בש״ח. מח״מ, תשואה ומרווח מחושבים על הניירות המכוסים בלבד. הכיסוי לכל מדד הוא מתוך ההתאמות הרלוונטיות בגיליונות השוק. שינויי שוק מוצגים בנפרד בתצפיות שוק."
-            )
-        portfolio(
-            r, base, b, names, aggregate(s), allocation_chart=chart, history_issue=issue
-        )
-        if s.get("dictionary"):
-            dictionary_control(s, {f: s["reconciliation"][f]})
-        exposure_table([(f, k, x) for k, x in r["exposures"][f].items()])
-    elif S.page == "data":
-        st.subheader("הדוח השמור")
-        summary(s)
-    if S.page in ("overview", "portfolio") and f == "all":
-        for fund in funds:
-            st.button(
-                "ניתוח הקרן · " + fund,
-                key="import_" + fund,
-                on_click=choose,
-                args=(fund,),
-            )
-
-
-def change_profile():
-    for key in (
-        "file_id",
-        "file_fund",
-        "file_date",
-        "file_period",
-        "preview_token",
-        "confirm_time",
-        "observed",
-        "workbook",
-        "notice",
-    ):
-        S.pop(key, None)
-    S.page = "data"
+    screens.business(path, catalog(path, valuation_labels=True))
 
 
 def failure_code(exc):
@@ -1679,81 +1266,27 @@ def failure_stage(exc):
     return stage
 
 
-def workspace(home, periods, labels, *, prod=False):
+def workspace(home, *, prod=False):
+    """The three business screens over the bank archive. Always ends the run."""
     if prod:
-        S.development = False
-        S.files = S.business_entry = True
         st.caption("PROD · סביבת בנק מקומית")
+    S.business_entry = True
     bank_path = home / "bank-imports.sqlite"
-    if os.getenv("DESK_ENTRY", "") == "business" and "business_entry" not in S:
-        # The synthetic demo opens straight on the business screens.
-        S.files = S.business_entry = True
-    if S.get("development"):
-        bank_path = home / "development" / DEV_DB
-        bank_path.parent.mkdir(exist_ok=True)
-    S.setdefault("files", bank_path.exists() or (home / "imports.sqlite").exists())
-    # The morning page carries no technical controls; they appear under "ניהול".
-    morning = S.get("business_entry") and S.page in ("findings", "fund", "sheet")
-    if not prod and not morning:
-        st.button(
-            "חזרה להדגמה" if S.files else "יבוא Excel · ניהול ובקרה",
-            key="file_mode",
-            on_click=switch,
+    try:
+        if not approved_bank_profile(decode_profile(profile_bytes(bank_path, True))):
+            st.error("הפרופיל המקומי אינו תואם לפרופיל המאושר. היבוא העסקי חסום.")
+            st.stop()
+        render(bank_path)
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        ArithmeticError,
+        sqlite3.Error,
+        OSError,
+    ) as exc:
+        st.error(
+            "לא ניתן לאמת או לשמור את הדוח. יש לבדוק גרסאות מקור, תצורה ותצוגה מקדימה."
+            f" · {failure_stage(exc)}/{failure_code(exc)}"
         )
-    if not S.get("business_entry"):
-        st.button(
-            "פיתוח · יבוא בנק סינתטי",
-            key="development_import",
-            on_click=switch,
-            args=(True, True),
-        )
-        st.button(
-            "יבוא עסקי · פרופיל בנק מאושר",
-            key="business_import",
-            on_click=switch,
-            args=(True,),
-        )
-    if S.files:
-        try:
-            if S.get("business_entry"):
-                if not approved_bank_profile(
-                    decode_profile(profile_bytes(bank_path, True))
-                ):
-                    st.error(
-                        "הפרופיל המקומי אינו תואם לפרופיל המאושר. היבוא העסקי חסום."
-                    )
-                    st.stop()
-                bank_format = True
-                if S.get("development") or not morning:
-                    st.caption(
-                        "פיתוח בלבד · מזהים וארכיון סינתטיים נפרדים"
-                        if S.get("development")
-                        else "מסלול עסקי · פרופיל בנק מאושר · ארכיון נפרד"
-                    )
-            else:
-                bank_format = st.checkbox(
-                    "מבנה בנק · ארכיון נפרד ללא מגבלות הדגמה",
-                    key="bank_format",
-                    on_change=change_profile,
-                )
-                st.caption(
-                    "פרופיל פעיל · בנק בבחירה ידנית"
-                    if bank_format
-                    else "פרופיל פעיל · הדגמה"
-                )
-            render(
-                bank_path if bank_format else home / "imports.sqlite", periods, labels
-            )
-        except (
-            ValueError,
-            KeyError,
-            TypeError,
-            ArithmeticError,
-            sqlite3.Error,
-            OSError,
-        ) as exc:
-            st.error(
-                "לא ניתן לאמת או לשמור את הדוח. יש לבדוק גרסאות מקור, תצורה ותצוגה מקדימה."
-                f" · {failure_stage(exc)}/{failure_code(exc)}"
-            )
-        st.stop()
+    st.stop()
