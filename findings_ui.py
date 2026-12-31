@@ -866,9 +866,40 @@ def funds_table(ctx, limits=None):
                 text = head_ + day + found_limit + tail
             cells.append(text)
         rows.append(cells)
+    if len(ctx["funds"]) > 1:
+        rows.append(all_funds_row(ctx, now, before, mixed))
     heads = ["קרן", *(["תאריך"] if mixed else []), "שווי ₪", "שינוי בשווי ₪"]
     heads += [f"חשיפה ל{t}" for _, t in fund_limits.KINDS]
     return grid(heads, rows, "lined")
+
+
+def all_funds_row(ctx, now, before, mixed):
+    """All the funds together. A fund with no figure leaves the figure missing."""
+    missing = '<span class="muted">חסר</span>'
+
+    def whole(parts):
+        values = [(parts[f] or {}).get("nav") for f in ctx["funds"]]
+        return None if None in values else sum(values, D(0))
+
+    value, old = whole(now), whole(before)
+    cells = ["כל הקרנות", *([""] if mixed else [])]
+    cells.append(missing if value is None else ltr(fx.money(value)))
+    if value is None or old is None:
+        cells.append(missing)
+    else:
+        diff = value - old
+        arrow = "▲ " if diff > 0 else "▼ " if diff < 0 else ""
+        cells.append(arrow + ltr(fx.money(diff)))
+    actual, one, five = (exposure(ctx, ctx["funds"], n) for n in (0, 1, fx.SESSIONS))
+    for code, _ in fund_limits.KINDS:
+        x = actual[code]
+        text = missing if x is None else ltr(fx.pct(x))
+        for then, words in ((one, "יום"), (five, "5 ימים")):
+            if x is not None and then[code] is not None and x != then[code]:
+                moved = points(x - then[code])
+                text += f'<br><span class="muted">{words} {moved}</span>'
+        cells.append(text)
+    return [f"<b>{c}</b>" for c in cells]
 
 
 def limits_state(ctx, limits):
@@ -1016,17 +1047,24 @@ def by_fund(ctx, g, bonds):
     return grid([*heads, "כל הקרנות"], rows, "lined")
 
 
-def open_rows(heads, rows):
-    """A table whose every row opens. `rows` is [(cells, what opens under it)]."""
+def open_rows(heads, rows, shown=8):
+    """A table whose every row opens. `rows` is [(cells, what opens under it)].
+
+    The rows after the first `shown` wait behind one more click.
+    """
     cols = f"cols{len(heads)}"
     head = "".join(f"<span>{h}</span>" for h in heads)
-    body = "".join(
+    body = [
         '<details class="irow"><summary>'
         + "".join(f"<span>{c}</span>" for c in cells)
         + f"</summary>{inside}</details>"
         for cells, inside in rows
-    )
-    return f'<div class="itable {cols}"><div class="ihead">{head}</div>{body}</div>'
+    ]
+    first, rest = "".join(body[:shown]), "".join(body[shown:])
+    if rest:
+        more = len(body) - shown
+        first += f'<details class="imore"><summary>עוד {more}</summary>{rest}</details>'
+    return f'<div class="itable {cols}"><div class="ihead">{head}</div>{first}</div>'
 
 
 def largest_first(g):
@@ -1057,15 +1095,17 @@ def issuer_tabs(ctx):
             continue
         row = [
             f"<b>{e(g['name'])}</b>",
+            str(len(x["holders"])),
             exposure_cells(x),
             moved_cell(x, 1),
             moved_cell(x, fx.SESSIONS),
         ]
         if debt:
-            row.insert(1, series_cell(ctx, g))
+            row.insert(2, series_cell(ctx, g))
         rows[title].append((row, by_fund(ctx, g, debt)))
-    heads = ["מנפיק", "שווי ₪ · אחוז", "שינוי מאתמול", "שינוי 5 ימים"]
-    wide = ["חברה", "סדרות · אחוז", "סה״כ חוב · אחוז", *heads[2:]]
+    changes = ["שינוי מאתמול", "שינוי 5 ימים"]
+    heads = ["מנפיק", "מספר קרנות", "שווי ₪ · אחוז", *changes]
+    wide = ["חברה", "מספר קרנות", "סדרות · אחוז", "סה״כ חוב · אחוז", *changes]
     empty = f"<p>אין מנפיק עם {ISSUER_FLOOR}% ומעלה.</p>"
     none = "<p>אין אג״ח קונצרני.</p>"
     return [
@@ -1081,17 +1121,17 @@ def issuer_tabs(ctx):
     ]
 
 
-def issuers_window(ctx):
-    with st.popover("מנפיקים", width="stretch"):
-        tables = issuer_tabs(ctx)
-        html(
-            '<p class="muted">קונצרני: כל החברות, מהחשיפה הגדולה לקטנה, אחוז מהתיק. '
-            f"ממשלתי ומניות: מנפיקים מ־{ISSUER_FLOOR}% ומעלה. "
-            "לחיצה על שורה פותחת את הפירוט לפי קרן.</p>"
-        )
-        for tab, (_, table_) in zip(st.tabs([t for t, _ in tables]), tables):
-            with tab:
-                html(f'<div class="fx">{table_}</div>')
+def holdings_section(ctx):
+    html('<span id="sec-holdings"></span>' + bar("החזקות לפי מנפיק"))
+    tables = issuer_tabs(ctx)
+    for tab, (_, table_) in zip(st.tabs([t for t, _ in tables]), tables):
+        with tab:
+            html(f'<div class="fx">{table_}</div>')
+    html(
+        '<div class="fx"><p class="muted">קונצרני: כל החברות, מהחשיפה הגדולה לקטנה, '
+        f"אחוז מהתיק. ממשלתי ומניות: מנפיקים מ־{ISSUER_FLOOR}% ומעלה. "
+        "לחיצה על שורה פותחת את הפירוט לפי קרן.</p></div>"
+    )
 
 
 OTHER = ("breach", "boundary", "holding", "quality")
@@ -1424,17 +1464,21 @@ def bar(text):
 
 
 def card_screen(path, records, today):
-    """Three framed sections: the funds, the findings, search and tools."""
-    with frame("funds"):
+    """Framed sections, one shape each: a title, a table, a click for detail."""
+    with frame("top"):
         head = st.empty()  # filled once the chosen report is read
-        ctx = funds_section(path, records, today, head)
+        ctx = top_section(path, records, today, head)
+    with frame("funds"):
+        funds_section(ctx)
     with frame("findings"):
         skipped = findings_section(ctx)
+    with frame("holdings"):
+        holdings_section(ctx)
     with frame("tools"):
         tools_section(ctx, path, skipped)
 
 
-def funds_section(path, records, today, head):
+def top_section(path, records, today, head):
     picker, compared_to = st.columns([1, 3], vertical_alignment="bottom")
     with picker:
         i = controls(path, records)
@@ -1457,20 +1501,16 @@ def funds_section(path, records, today, head):
     if known and older:
         line += f" · לחמישה ימים מול {', '.join(older)}"
     (compared_to.caption if known else compared_to.warning)(line)
-    limits = fund_limits.load(path)
-    for row in breaches(ctx, limits):
-        st.error(breach_line(ctx, row))
-    checked, state = limits_state(ctx, limits)
-    (st.caption if checked else st.info)(state)
     with head:
         html(nav_line(ctx))
-    html(exposure_block(ctx, limits))
-    html(f'<div class="fx">{funds_table(ctx, limits)}</div>')
-    source = "" if ctx["market"]["state"] == "ok" else "לפי קובץ הבנק בלבד · "
-    st.caption(
-        source
-        + "חשיפה לפי דיווח הבנק בקובץ. המגבלות הן שלך; זו בדיקה פנימית ולא אישור ציות."
+    links = (
+        ("sec-funds", "קרנות"),
+        ("sec-findings", f"ממצאים ({len(found(ctx))})"),
+        ("sec-holdings", "החזקות"),
     )
+    anchors = "".join(f'<a href="#{i}" target="_self">{t}</a>' for i, t in links)
+    html(f'<div class="fx jump">{anchors}</div>')
+    lookup_block(ctx)
     notes_ = []
     if line := first_page.stale_market(ctx):
         notes_.append(line + " · אירועי שוק ומרווחים של יום הדוח לא מוצגים")
@@ -1485,11 +1525,27 @@ def funds_section(path, records, today, head):
     return ctx
 
 
+def funds_section(ctx):
+    """Breaches first, then one row per fund."""
+    limits = fund_limits.load(ctx["path"])
+    html('<span id="sec-funds"></span>' + bar("הקרנות"))
+    for row in breaches(ctx, limits):
+        st.error(breach_line(ctx, row))
+    checked, state = limits_state(ctx, limits)
+    (st.caption if checked else st.info)(state)
+    html(f'<div class="fx">{funds_table(ctx, limits)}</div>')
+    source = "" if ctx["market"]["state"] == "ok" else "לפי קובץ הבנק בלבד · "
+    st.caption(
+        source
+        + "חשיפה לפי דיווח הבנק בקובץ. המגבלות הן שלך; זו בדיקה פנימית ולא אישור ציות."
+    )
+
+
 def findings_section(ctx):
     """Returns what could not be checked, for its window among the tools."""
     version, limits = S.find_version, fund_limits.load(ctx["path"])
     items = found(ctx)
-    html(bar(f"ממצאים ({len(items)})"))
+    html('<span id="sec-findings"></span>' + bar(f"ממצאים ({len(items)})"))
     skipped = not_checked(ctx)
     if all(any((f, c) in limits for c, _ in fund_limits.KINDS) for f in ctx["funds"]):
         skipped = [x for x in skipped if x != "מגבלות מדיניות"]
@@ -1528,9 +1584,8 @@ def findings_section(ctx):
 
 
 def tools_section(ctx, path, skipped):
-    html(bar("חיפוש וכלים"))
-    lookup_block(ctx)
-    windows = [("מנפיקים", None)]  # the mix is on the cards and the funds table
+    html(bar("כלים"))
+    windows = []
     if other := other_exceptions(ctx):
         windows.append((f"חריגים ({len(others(ctx))})", other))
     if ctx["hist"]["spreads"]:
@@ -1551,10 +1606,7 @@ def tools_section(ctx, path, skipped):
     columns = st.columns(len(windows) + 1)
     for column, (title, body) in zip(columns, windows):
         with column:
-            if body is None:
-                issuers_window(ctx)
-            else:
-                window_(title, body)
+            window_(title, body)
     with (
         columns[-1],
         st.popover("⚙ עיצוב", width="stretch", key="look", on_change="rerun"),

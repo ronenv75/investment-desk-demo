@@ -128,8 +128,8 @@
 /* issuers: ruled rows that open to a table of the funds */
 .fx .itable{border:1px solid var(--line);margin-bottom:8px;font-size:14px;font-variant-numeric:tabular-nums}
 .fx .ihead,.fx .irow>summary{display:grid!important;gap:8px;align-items:center;padding:6px 8px!important;list-style:none}
-.fx .cols4 .ihead,.fx .cols4 summary{grid-template-columns:18px 2fr 1.6fr 1fr 1fr}
-.fx .cols5 .ihead,.fx .cols5 summary{grid-template-columns:18px 1.6fr 1.6fr 1.4fr 1fr 1fr}
+.fx .cols5 .ihead,.fx .cols5 .irow>summary{grid-template-columns:18px 2fr .8fr 1.6fr 1fr 1fr}
+.fx .cols6 .ihead,.fx .cols6 .irow>summary{grid-template-columns:18px 1.6fr .7fr 1.5fr 1.4fr 1fr 1fr}
 .fx .ihead{background:var(--head);color:var(--dim);font-size:13px}
 .fx .ihead::before{content:""}
 .fx .irow{border-top:1px solid var(--line)}
@@ -144,3 +144,6 @@
 .fx .irow>.scroll th{white-space:normal!important;line-height:1.25}
 .fx .irow>.scroll th,.fx .irow>.scroll td{padding:5px 4px!important}
 .fx .irow>.scroll{margin-inline:8px}
+.fx .imore>summary{padding:6px 8px;cursor:pointer;color:var(--accent);border-top:1px solid var(--line)}
+.fx.jump{display:flex;gap:18px;justify-content:flex-start;direction:rtl;padding:0 4px}
+.fx.jump a{color:var(--accent);text-decoration:none;font-size:14px}
